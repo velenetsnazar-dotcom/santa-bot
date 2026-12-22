@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Таємний Санта</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #14161a);
+    --hint: var(--tg-theme-hint-color, #6b7280);
+    --card: var(--tg-theme-secondary-bg-color, #f3f4f6);
+    --accent: #e5484d;
+    --accent2: #f5a524;
+    --ok: #2fb37f;
+    --line: rgba(128, 128, 128, .22);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); overflow-x: hidden;
+         font: 16px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  .app { max-width: 520px; margin: 0 auto; min-height: 100vh; min-height: 100dvh;
+         padding: 14px 16px calc(92px + env(safe-area-inset-bottom)); }
+  header { text-align: center; margin-bottom: 8px; }
+  h1 { margin: 0; font-size: 24px; letter-spacing: -.3px;
+       background: linear-gradient(135deg, var(--accent), var(--accent2));
+       -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { margin: 2px 0 0; color: var(--hint); font-size: 14px; }
+  h2 { font-size: 19px; margin: 8px 0 4px; }
+  p { margin: 0 0 12px; }
+  .hint { color: var(--hint); font-size: 14px; }
+
+  .screen { display: none; animation: fade .25s ease; }
+  .screen.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* колесо */
+  .wheel-wrap { position: relative; width: min(86vw, 340px); aspect-ratio: 1; margin: 10px auto 16px; }
+  #wheel { width: 100%; height: 100%; display: block; border-radius: 50%;
+           box-shadow: 0 10px 30px rgba(0, 0, 0, .22), 0 0 0 6px var(--card); }
+  .pointer { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); width: 0; height: 0; z-index: 3;
+             border-left: 15px solid transparent; border-right: 15px solid transparent; border-top: 28px solid var(--accent);
+             filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .35)); }
+  .spin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4;
+          width: 84px; height: 84px; border-radius: 50%; border: 5px solid var(--bg); color: #fff;
+          font-weight: 800; font-size: 13px; letter-spacing: .5px; cursor: pointer;
+          background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 6px 16px rgba(0, 0, 0, .3); }
+  .spin:active { transform: translate(-50%, -50%) scale(.95); }
+  .spin:disabled { opacity: .55; }
+
+  .add-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  input[type=text], input[type=date], textarea {
+    width: 100%; padding: 13px 14px; font: inherit; color: var(--text); background: var(--card);
+    border: 1.5px solid transparent; border-radius: 14px; outline: none; transition: border-color .15s; }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  textarea { min-height: 110px; resize: vertical; }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 6px; }
+
+  .btn { width: 100%; padding: 15px; border: 0; border-radius: 14px; color: #fff; font: inherit; font-weight: 700;
+         cursor: pointer; background: linear-gradient(135deg, var(--accent), var(--accent2));
+         box-shadow: 0 6px 18px rgba(229, 72, 77, .32); }
+  .btn:active { transform: scale(.985); }
+  .btn:disabled { opacity: .55; }
+  .btn.small { width: auto; padding: 0 20px; box-shadow: none; }
+  .ghost { padding: 12px 10px; border: 0; border-radius: 12px; background: var(--card); color: var(--text);
+           font: inherit; font-weight: 600; cursor: pointer; flex: 1; }
+  .ghost:active { transform: scale(.98); }
+  .row { display: flex; gap: 8px; margin: 10px 0; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 36px; margin: 4px 0 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 8px 7px 12px; border-radius: 999px;
+          background: var(--card); font-size: 14px; animation: fade .2s ease; }
+  .chip i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .chip button { border: 0; background: rgba(128, 128, 128, .25); color: inherit; width: 20px; height: 20px;
+                 border-radius: 50%; line-height: 18px; padding: 0; cursor: pointer; font-size: 14px; }
+  .history { color: var(--hint); font-size: 13px; text-align: center; margin-top: 6px; }
+
+  .tier-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tier { padding: 14px 8px; border-radius: 14px; border: 2px solid transparent; background: var(--card);
+          color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+  .tier.on { border-color: var(--accent); background: rgba(229, 72, 77, .1); }
+  .check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; font-size: 14px; }
+  .check input { width: 20px; height: 20px; margin-top: 1px; accent-color: var(--accent); flex: none; }
+  .notice { padding: 12px 14px; border-radius: 14px; background: rgba(245, 165, 36, .16); font-size: 14px; margin: 10px 0; }
+  .steps { padding-left: 18px; margin: 6px 0 12px; font-size: 14px; color: var(--hint); }
+  .steps li { margin-bottom: 4px; }
+
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; background: var(--bg);
+          border-top: 1px solid var(--line); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  .tab { flex: 1; border: 0; background: none; color: var(--hint); font: inherit; font-size: 11px; padding: 6px 2px;
+         display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+  .tab .ic { font-size: 22px; line-height: 1; transition: transform .2s; }
+  .tab.active { color: var(--accent); font-weight: 700; }
+  .tab.active .ic { transform: scale(1.18); }
+
+  .modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+           padding: 20px; background: rgba(0, 0, 0, .58); }
+  .hidden { display: none !important; }
+  .card { width: 100%; max-width: 380px; max-height: 88vh; overflow: auto; text-align: center; padding: 26px 22px;
+          background: var(--bg); border-radius: 26px; box-shadow: 0 20px 50px rgba(0, 0, 0, .4);
+          animation: pop .4s cubic-bezier(.2, 1.4, .4, 1); }
+  @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+  .big { font-size: 56px; line-height: 1; margin-bottom: 6px; }
+  .winner { font-size: 32px; font-weight: 800; margin: 8px 0 18px; word-break: break-word;
+            background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text;
+            background-clip: text; color: transparent; }
+  .card .stack { display: grid; gap: 8px; }
+  .names-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0; }
+  .names-grid button { padding: 13px 6px; border-radius: 14px; border: 0; background: var(--card); color: var(--text);
+                       font: inherit; font-weight: 600; cursor: pointer; word-break: break-word; }
+  .names-grid button.seen { outline: 2px solid var(--ok); }
+  #confetti { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+  .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+           z-index: 50; background: rgba(20, 22, 26, .92); color: #fff; padding: 11px 16px; border-radius: 12px;
+           font-size: 14px; max-width: 90vw; text-align: center; animation: fade .2s ease; }
+  .radar { width: 90px; height: 90px; margin: 4px auto 14px; border-radius: 50%; position: relative;
+           background: radial-gradient(circle, var(--accent) 0 8px, transparent 9px); }
+  .radar::before, .radar::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
+           border: 3px solid var(--accent); animation: ping 1.4s ease-out infinite; }
+  .radar::after { animation-delay: .7s; }
+  @keyframes ping { from { transform: scale(.2); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🎅 Таємний Санта</h1>
+    <p class="sub" id="hello">Рандомайзер, ігри з друзями та обмін подарунками</p>
+  </header>
+
+  <!-- ───────── Рандомайзер ───────── -->
+  <section class="screen active" id="screen-wheel">
+    <div class="wheel-wrap">
+      <div class="pointer"></div>
+      <canvas id="wheel" aria-label="Колесо вибору"></canvas>
+      <button class="spin" id="spin">КРУТИТИ</button>
+    </div>
+    <div class="add-row">
+      <input type="text" id="nameInput" placeholder="Додай ім'я учасника" maxlength="24" autocomplete="off">
+      <button class="btn small" id="addBtn" aria-label="Додати">＋</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="row">
+      <button class="ghost" id="santaLocal">🎅 Розподілити як Санта</button>
+      <button class="ghost" id="clearNames">🗑 Очистити</button>
+    </div>
+    <div class="history" id="history"></div>
+  </section>
+
+  <!-- ───────── Гра з друзями ───────── -->
+  <section class="screen" id="screen-game">
+    <h2>🎄 Гра з друзями</h2>
+    <p class="hint">Створіть гру тут, бот дасть посилання, а ви надішлете його друзям. Жеребкування проводить бот, і ніхто не знатиме свого Санту.</p>
+    <div class="notice" id="sendWarn" hidden>Щоб створювати ігри з цього екрана, відкрийте застосунок командою <b>/app</b> у боті (кнопка внизу чату).</div>
+    <label for="gName">Назва гри</label>
+    <input type="text" id="gName" maxlength="60" value="Новий рік 2027">
+    <label for="gBudget">Бюджет подарунка</label>
+    <input type="text" id="gBudget" maxlength="40" placeholder="Наприклад: до 500 грн">
+    <label for="gDate">Дата обміну (необов'язково)</label>
+    <input type="date" id="gDate">
+    <label for="gWish">Твої побажання до подарунка</label>
+    <textarea id="gWish" maxlength="300" placeholder="Що любиш, чого не треба, розмір…"></textarea>
+    <ol class="steps">
+      <li>Натискаєте «Створити гру», і застосунок закривається.</li>
+      <li>Бот надсилає посилання та кнопку «Поділитись з друзями».</li>
+      <li>Коли зібралося щонайменше 3 людини, ви запускаєте жеребкування.</li>
+    </ol>
+    <button class="btn" id="createGame">🎄 Створити гру</button>
+  </section>
+
+  <!-- ───────── Незнайомець ───────── -->
+  <section class="screen" id="screen-stranger">
+    <h2>🎲 Обмін із незнайомцем</h2>
+    <p class="hint">Бот підбере випадкову людину з тим самим рівнем, і ви подаруєте один одному <b>Telegram-подарунок</b>. Ви платите зі свого балансу ⭐, через бот гроші не проходять.</p>
+    <div class="notice" id="sendWarn2" hidden>Відкрийте застосунок командою <b>/app</b> у боті, інакше анкету не вдасться надіслати.</div>
+    <label>Рівень вартості подарунка</label>
+    <div class="tier-grid" id="tiers"></div>
+    <label for="sAbout">Розкажи про себе</label>
+    <textarea id="sAbout" maxlength="400" placeholder="Що любиш, що ні, який подарунок порадував би. Це побачить лише партнер."></textarea>
+    <p class="hint">Потрібен публічний @username (Налаштування Telegram → Ім'я користувача). Свій @username ви відкриєте партнеру самі, коли будете готові.</p>
+    <label class="check"><input type="checkbox" id="sAdult"><span>Мені виповнилося 18 років, і я розумію, що бот не гарантує виконання обіцянок партнером.</span></label>
+    <button class="btn" id="joinStranger">🎲 Знайти партнера</button>
+  </section>
+
+  <!-- ───────── Побажання ───────── -->
+  <section class="screen" id="screen-wish">
+    <h2>📌 Мої побажання</h2>
+    <p class="hint">Збережіть їх один раз, і під час приєднання до гри їх можна буде підставити однією кнопкою.</p>
+    <div class="notice" id="sendWarn3" hidden>Відкрийте застосунок командою <b>/app</b> у боті, інакше побажання не збережуться.</div>
+    <textarea id="wish" maxlength="300" placeholder="Наприклад: люблю чай і книжки, без парфумів"></textarea>
+    <div style="height:12px"></div>
+    <button class="btn" id="saveWish">Зберегти</button>
+  </section>
+</div>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-screen="wheel"><span class="ic">🎡</span>Рандомайзер</button>
+  <button class="tab" data-screen="game"><span class="ic">🎄</span>Гра</button>
+  <button class="tab" data-screen="stranger"><span class="ic">🎲</span>Незнайомець</button>
+  <button class="tab" data-screen="wish"><span class="ic">📌</span>Побажання</button>
+</nav>
+
+<div class="modal hidden" id="modal"><div class="card" id="modalCard"></div></div>
+<canvas id="confetti"></canvas>
+
+<script>
+/* LOGIC START */
+const TAU = Math.PI * 2;
+const MAX_NAMES = 24;
+
+// Рівномірне випадкове число 0..max-1 з криптографічного генератора (без зміщення).
+function secureInt(max) {
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+  return buf[0] % max;
+}
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = secureInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function cleanName(s) { return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 24); }
+function addName(list, raw) {
+  const name = cleanName(raw);
+  if (!name) return { list, error: 'Напиши ім\u2019я' };
+  if (list.length >= MAX_NAMES) return { list, error: 'Максимум ' + MAX_NAMES + ' учасників' };
+  if (list.some(n => n.toLowerCase() === name.toLowerCase())) return { list, error: 'Таке ім\u2019я вже є' };
+  return { list: list.concat(name), error: null };
+}
+// Який сегмент зараз під стрілкою (стрілка зверху; сегмент 0 починається від 3 години й іде за годинниковою).
+function indexAt(theta, n) {
+  const seg = TAU / n;
+  const a = (((-Math.PI / 2 - theta) % TAU) + TAU) % TAU;
+  return Math.floor(a / seg) % n;
+}
+// Кут, при якому колесо зупиниться на сегменті winner (frac 0..1: де саме всередині сегмента), крутячись вперед.
+function finalRotation(current, winner, n, frac, spins) {
+  const seg = TAU / n;
+  const target = -Math.PI / 2 - (winner + frac) * seg;
+  const delta = (((target - current) % TAU) + TAU) % TAU;
+  return current + delta + spins * TAU;
+}
+// Жеребкування Санти одним колом: кожен дарує наступному в перемішаному ряду, ніхто не тягне себе.
+function drawCycle(names) {
+  if (names.length < 3) throw new Error('min3');
+  const order = shuffle(names);
+  const map = {};
+  order.forEach((n, i) => { map[n] = order[(i + 1) % order.length]; });
+  return map;
+}
+function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+function segmentColors(n, palette) {
+  const cols = [];
+  for (let i = 0; i < n; i++) cols.push(palette[i % palette.length]);
+  if (n > 1 && cols[n - 1] === cols[0]) cols[n - 1] = palette[(n + 3) % palette.length]; // сусідні кольори на стику різні
+  return cols;
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+/* LOGIC END */
+
+const $ = id => document.getElementById(id);
+const tg = window.Telegram && window.Telegram.WebApp;
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PALETTE = ['#e5484d', '#f5a524', '#2fb37f', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16'];
+const TIERS = [['t1', 'до 50 ⭐'], ['t2', '50-100 ⭐'], ['t3', '100-250 ⭐'], ['t4', 'понад 250 ⭐']];
+
+if (tg) {
+  try { tg.ready(); tg.expand(); } catch (e) {}
+  const u = tg.initDataUnsafe && tg.initDataUnsafe.user;     // лише для привітання, на сервері цьому довіряти не можна
+  if (u && u.first_name) $('hello').textContent = 'Привіт, ' + u.first_name + '! Крутимо?';
+}
+// sendData працює лише коли застосунок відкрито кнопкою клавіатури (/app); у такому запуску немає query_id.
+const CAN_SEND = !!(tg && tg.sendData && !(tg.initDataUnsafe && tg.initDataUnsafe.query_id));
+['sendWarn', 'sendWarn2', 'sendWarn3'].forEach(id => { $(id).hidden = CAN_SEND || !tg; });
+
+function haptic(kind) { try { tg.HapticFeedback.impactOccurred(kind); } catch (e) {} }
+function notify(kind) { try { tg.HapticFeedback.notificationOccurred(kind); } catch (e) {} }
+let toastTimer;
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 2600);
+}
+function send(payload) {
+  if (!tg) { toast('Це працює лише всередині Telegram'); return; }
+  if (!CAN_SEND) { toast('Відкрийте застосунок командою /app у боті'); return; }
+  notify('success');
+  tg.sendData(JSON.stringify(payload));
+}
+
+/* ───────── вкладки ───────── */
+document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + btn.dataset.screen));
+  haptic('light'); window.scrollTo(0, 0);
+}));
+
+/* ───────── список імен ───────── */
+let names = [];
+try { const saved = JSON.parse(localStorage.getItem('santa_names') || '[]'); if (Array.isArray(saved)) names = saved.map(cleanName).filter(Boolean).slice(0, MAX_NAMES); } catch (e) {}
+function persist() { try { localStorage.setItem('santa_names', JSON.stringify(names)); } catch (e) {} }
+
+function renderChips() {
+  const box = $('chips');
+  box.innerHTML = '';
+  const cols = segmentColors(names.length, PALETTE);
+  names.forEach((n, i) => {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.innerHTML = '<i style="background:' + cols[i] + '"></i><span></span><button aria-label="Прибрати">×</button>';
+    chip.children[1].textContent = n;
+    chip.children[2].addEventListener('click', () => { if (spinning) return; names.splice(i, 1); persist(); refresh(); haptic('light'); });
+    box.appendChild(chip);
+  });
+  $('spin').disabled = names.length < 2 || spinning;
+}
+function refresh() { renderChips(); drawWheel(); }
+
+function onAdd() {
+  if (spinning) return;
+  const res = addName(names, $('nameInput').value);
+  if (res.error) { toast(res.error); return; }
+  names = res.list; $('nameInput').value = ''; persist(); refresh(); haptic('light');
+  $('nameInput').focus();
+}
+$('addBtn').addEventListener('click', onAdd);
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); onAdd(); } });
+$('clearNames').addEventListener('click', () => { if (spinning) return; names = []; persist(); refresh(); $('history').textContent = ''; });
+
+/* ───────── колесо ───────── */
+const canvas = $('wheel');
+const ctx = canvas.getContext('2d');
+let theta = 0, spinning = false, wheelSize = 300;
+const winners = [];
+
+function fitCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  wheelSize = canvas.parentElement.clientWidth || 300;
+  canvas.width = Math.round(wheelSize * dpr); canvas.height = Math.round(wheelSize * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function drawWheel() {
+  const s = wheelSize, r = s / 2, n = names.length;
+  ctx.clearRect(0, 0, s, s);
+  ctx.save(); ctx.translate(r, r);
+  if (n < 2) {
+    ctx.beginPath(); ctx.arc(0, 0, r - 2, 0, TAU); ctx.fillStyle = '#9ca3af22'; ctx.fill();
+    ctx.fillStyle = '#9ca3af'; ctx.textAlign = 'center'; ctx.font = '600 17px system-ui, sans-serif';
+    ctx.fillText('Додай щонайменше', 0, -8); ctx.fillText('2 імені знизу', 0, 16);
+    ctx.restore(); return;
+  }
+  const seg = TAU / n, cols = segmentColors(n, PALETTE);
+  ctx.rotate(theta);
+  for (let i = 0; i < n; i++) {
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r - 2, i * seg, (i + 1) * seg); ctx.closePath();
+    ctx.fillStyle = cols[i]; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.stroke();
+    ctx.save();
+    ctx.rotate(i * seg + seg / 2); ctx.textAlign = 'right'; ctx.fillStyle = '#fff';
+    const fs = n > 14 ? 12 : n > 8 ? 14 : 17;
+    ctx.font = '700 ' + fs + 'px system-ui, sans-serif'; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 3;
+    let label = names[i];
+    const maxW = r - 62;
+    while (label.length > 1 && ctx.measureText(label).width > maxW) label = label.slice(0, -1);
+    if (label !== names[i]) label = label.slice(0, -1) + '…';
+    ctx.fillText(label, r - 16, fs / 3);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function spin() {
+  if (spinning || names.length < 2) return;
+  spinning = true; renderChips();
+  const n = names.length, winner = secureInt(n), frac = 0.15 + secureInt(70) / 100;   // чесний вибір робиться ДО анімації
+  const spins = REDUCED ? 2 : 5 + secureInt(3);
+  const from = theta, to = finalRotation(theta, winner, n, frac, spins);
+  const dur = REDUCED ? 1200 : 4200 + secureInt(900);
+  const t0 = performance.now();
+  let lastIdx = indexAt(theta, n), lastTick = 0;
+  haptic('medium');
+  function frame(now) {
+    const t = Math.min((now - t0) / dur, 1);
+    theta = from + (to - from) * easeOutCubic(t);
+    drawWheel();
+    const idx = indexAt(theta, n);
+    if (idx !== lastIdx) { lastIdx = idx; if (now - lastTick > 70) { lastTick = now; haptic('light'); } }
+    if (t < 1) requestAnimationFrame(frame); else finish(winner);
+  }
+  requestAnimationFrame(frame);
+}
+function finish(winner) {
+  spinning = false; theta = ((theta % TAU) + TAU) % TAU;
+  const name = names[winner];
+  winners.unshift(name);
+  $('history').textContent = 'Раніше: ' + winners.slice(1, 6).join(' · ');
+  notify('success'); renderChips(); confetti();
+  openModal('<div class="big">🎉</div><div class="hint">Випало</div><div class="winner">' + esc(name) + '</div>' +
+    '<div class="stack"><button class="btn" id="again">🔁 Крутити ще раз</button>' +
+    '<button class="ghost" id="removeWin">Прибрати переможця й крутити далі</button>' +
+    '<button class="ghost" id="closeM">Закрити</button></div>');
+  $('again').onclick = () => { closeModal(); spin(); };
+  $('removeWin').onclick = () => { names.splice(winner, 1); persist(); refresh(); closeModal(); if (names.length >= 2) spin(); };
+  $('closeM').onclick = closeModal;
+}
+$('spin').addEventListener('click', spin);
+
+/* ───────── модальне вікно ───────── */
+function openModal(html) { $('modalCard').innerHTML = html; $('modal').classList.remove('hidden'); }
+function closeModal() { $('modal').classList.add('hidden'); }
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) closeModal(); });
+
+/* ───────── конфеті ───────── */
+function confetti() {
+  if (REDUCED) return;
+  const c = $('confetti'), g = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  const parts = Array.from({ length: 130 }, () => ({
+    x: Math.random() * c.width, y: -20 - Math.random() * c.height * .4, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8,
+    vx: -1.5 + Math.random() * 3, vy: 2 + Math.random() * 4, rot: Math.random() * TAU, vr: -.2 + Math.random() * .4,
+    col: PALETTE[Math.floor(Math.random() * PALETTE.length)] }));
+  const t0 = performance.now();
+  (function step(now) {
+    const k = (now - t0) / 2800;
+    g.clearRect(0, 0, c.width, c.height);
+    if (k >= 1) return;
+    g.globalAlpha = 1 - Math.max(0, k - .6) / .4;
+    parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.rot += p.vr; g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
+      g.fillStyle = p.col; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore(); });
+    requestAnimationFrame(step);
+  })(t0);
+}
+
+/* ───────── Санта на одному телефоні ───────── */
+$('santaLocal').addEventListener('click', () => {
+  if (spinning) return;
+  if (names.length < 3) { toast('Додай щонайменше 3 імені'); return; }
+  const map = drawCycle(names), seen = new Set();
+  function list() {
+    openModal('<div class="big">🎅</div><h2>Таємне розподілення</h2>' +
+      '<p class="hint">Передавайте телефон по колу: кожен натискає своє ім\u2019я, дивиться, кому дарує, і ховає екран.</p>' +
+      '<div class="names-grid">' + names.map((n, i) => '<button data-i="' + i + '" class="' + (seen.has(n) ? 'seen' : '') + '">' + (seen.has(n) ? '✓ ' : '') + esc(n) + '</button>').join('') + '</div>' +
+      '<div class="stack"><button class="ghost" id="redo">🔁 Перерозіграти</button><button class="ghost" id="closeM">Закрити (розподіл зникне)</button></div>');
+    document.querySelectorAll('.names-grid button').forEach(b => b.onclick = () => reveal(names[+b.dataset.i]));
+    $('redo').onclick = () => $('santaLocal').click();
+    $('closeM').onclick = closeModal;
+  }
+  function reveal(who) {
+    seen.add(who); haptic('medium');
+    openModal('<div class="hint">Привіт, ' + esc(who) + '!</div><div class="big">🎁</div><div class="hint">Ти даруєш подарунок:</div>' +
+      '<div class="winner">' + esc(map[who]) + '</div><button class="btn" id="hide">🙈 Сховати</button>');
+    $('hide').onclick = list;
+  }
+  list();
+});
+
+/* ───────── створення гри ───────── */
+function todayISO() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+$('gDate').min = todayISO();
+$('createGame').addEventListener('click', () => {
+  const name = $('gName').value.trim(), budget = $('gBudget').value.trim(), deadline = $('gDate').value, wish = $('gWish').value.trim();
+  if (!name) return toast('Напиши назву гри');
+  if (!budget) return toast('Вкажи бюджет подарунка');
+  if (deadline && deadline < todayISO()) return toast('Ця дата вже минула');
+  send({ action: 'create_game', name, budget, deadline, wish });
+});
+
+/* ───────── обмін із незнайомцем ───────── */
+let tier = '';
+TIERS.forEach(([key, label]) => {
+  const b = document.createElement('button');
+  b.className = 'tier'; b.textContent = label;
+  b.addEventListener('click', () => { tier = key; document.querySelectorAll('.tier').forEach(x => x.classList.toggle('on', x === b)); haptic('light'); });
+  $('tiers').appendChild(b);
+});
+$('joinStranger').addEventListener('click', () => {
+  const about = $('sAbout').value.trim();
+  if (!tier) return toast('Обери рівень вартості подарунка');
+  if (!about) return toast('Розкажи про себе кількома словами');
+  if (!$('sAdult').checked) return toast('Потрібно підтвердити, що вам 18+');
+  if (tg && CAN_SEND) openModal('<div class="radar"></div><h2>Передаю анкету боту…</h2><p class="hint">Пару підбере бот і напише вам у чаті.</p>');
+  send({ action: 'stranger', bucket: tier, about, adult: true });
+});
+
+/* ───────── побажання ───────── */
+$('saveWish').addEventListener('click', () => {
+  const wish = $('wish').value.trim();
+  if (!wish) return toast('Напиши побажання');
+  send({ action: 'wish', wish });
+});
+
+/* ───────── старт ───────── */
+new ResizeObserver(() => { fitCanvas(); drawWheel(); }).observe(canvas.parentElement);
+fitCanvas(); refresh();
+</script>
+</body>
+</html>
